@@ -1,69 +1,72 @@
 # SecureShip
 
-SecureShip is a small shipment tracking app and a DevSecOps project.
+SecureShip is a shipment tracking application built with FastAPI and PostgreSQL. It lets users create shipments, track their progress, and update delivery status.
 
-You can create a shipment, get a tracking code, and check its progress. The app uses FastAPI for the API, a simple web page for the frontend, and PostgreSQL to save shipment data.
+The project also includes a DevSecOps pipeline that tests the application, scans Docker images, generates an SBOM, and signs verified images before publishing them.
 
-The main focus of this project is the security pipeline that checks the Docker image before it is released.
+## Live Demo
 
-## What the project does
+- **Application:** https://secureship-1sce.onrender.com
+- **API Documentation:** https://secureship-1sce.onrender.com/docs
+- **Health Check:** https://secureship-1sce.onrender.com/health
+- **API Status:** https://secureship-1sce.onrender.com/api/v1/status
 
-The shipment app lets you:
+## Features
 
-- Create a shipment.
-- Get a tracking code.
+- Create shipments with sender, receiver, destination, and item details.
+- Generate a tracking code for each shipment.
 - View shipment details and status history.
-- Move a shipment through its status steps.
+- Update shipment progress.
+- Store shipment data in PostgreSQL.
+- Run automated tests and security scans through GitHub Actions.
 
-The status steps are:
+Shipment statuses:
 
 `Created → In transit → Out for delivery → Delivered`
 
-The GitHub Actions pipeline checks the application and Docker image before publishing it.
+## DevSecOps Pipeline
 
-## Security pipeline
+The GitHub Actions pipeline has two main jobs.
 
-The pipeline has two jobs.
+### 1. Build and Scan
 
-### 1. Build and scan
+Runs on pull requests and pushes.
 
-This job runs for pull requests and pushes. It:
+- Runs tests using pytest.
+- Builds the Docker image.
+- Scans the image with Trivy.
+- Blocks the pipeline if fixable CRITICAL vulnerabilities are found.
+- Generates an SPDX SBOM using Syft.
 
-1. Runs the tests with pytest.
-2. Builds the Docker image.
-3. Scans the image with Trivy.
-4. Stops the pipeline if it finds a fixable CRITICAL vulnerability.
-5. Creates an SPDX SBOM with Syft.
+### 2. Publish and Sign
 
-This job does not publish or sign the image.
+Runs after a successful push to `main`, provided the build and scan job passes.
 
-### 2. Publish and sign
+- Publishes the Docker image to GitHub Container Registry (GHCR).
+- Signs the image using Cosign and GitHub OIDC.
+- Verifies the image signature.
 
-This job runs only after a successful push to `main`, and only when the first job passes. It:
+The pipeline passes the scanned image to the publishing job, so the image that gets released is the same one that was scanned.
 
-1. Publishes the image to GitHub Container Registry (GHCR).
-2. Signs the image with Cosign using GitHub OIDC.
-3. Verifies the image signature.
+## Tech Stack
 
-The pipeline passes the same image from the scan job to the publish job. This means the image that gets published is the image that was scanned.
-
-## Tools used
-
-| Tool | Use |
+| Technology | Purpose |
 |---|---|
-| Python and FastAPI | Backend API |
-| HTML, CSS and JavaScript | Frontend |
-| PostgreSQL | Stores shipment data |
-| SQLAlchemy | Connects the application to PostgreSQL |
-| Alembic | Manages database changes |
-| pytest | Runs tests |
-| Docker | Builds the application image |
-| GitHub Actions | Runs the pipeline |
-| Trivy | Scans the image for vulnerabilities |
-| Syft | Creates the SBOM |
-| Cosign | Signs and verifies the image |
+| Python, FastAPI | Backend API |
+| HTML, CSS, JavaScript | Frontend |
+| PostgreSQL | Database |
+| Neon | Hosted PostgreSQL |
+| SQLAlchemy | Database operations |
+| Alembic | Database migrations |
+| Docker | Containerization |
+| GitHub Actions | CI/CD pipeline |
+| pytest | Automated testing |
+| Trivy | Container security scanning |
+| Syft | SBOM generation |
+| Cosign | Image signing and verification |
+| Render | Application hosting |
 
-## Project structure
+## Project Structure
 
 ```text
 secureship/
@@ -86,8 +89,6 @@ secureship/
 │   └── versions/
 ├── scripts/
 ├── tests/
-│   ├── conftest.py
-│   └── test_api.py
 ├── docs/
 ├── Dockerfile
 ├── Makefile
@@ -97,53 +98,50 @@ secureship/
 └── pytest.ini
 ```
 
-## Requirements
+## Getting Started
 
-You need:
+### Requirements
 
 - Git
 - Python 3.12 or newer
-- Docker
 - PostgreSQL
-- A GitHub account
+- Docker (optional for local development)
 
-Trivy, Syft and Cosign are optional if you only want to run the application locally. They are used by the security pipeline.
-
-## Run it locally
-
-### 1. Get the project
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/chitra404/secureship.git
 cd secureship
 ```
 
-### 2. Create and activate a virtual environment
+### 2. Create a virtual environment
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install the dependencies
+### 3. Install dependencies
 
 ```bash
 pip install -r requirements-dev.txt
 ```
 
-### 4. Set the database connection
+### 4. Configure the database
 
-Create a PostgreSQL database and user for local development. Then set the connection URL in your terminal:
+Create a PostgreSQL database for local development.
+
+Set its connection URL:
 
 ```bash
 export DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST:PORT/DATABASE"
 ```
 
-Replace the example values with your local PostgreSQL details. Do not commit your real database URL or password to Git.
+Replace the example values with your database credentials.
 
-### 5. Create the database tables
+Never commit database credentials or real connection URLs to Git.
 
-Run the migrations:
+### 5. Apply database migrations
 
 ```bash
 alembic upgrade head
@@ -155,38 +153,46 @@ alembic upgrade head
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser.
+Open http://127.0.0.1:8000 in your browser.
 
-Stop the server with `Ctrl+C`.
+API documentation is available at http://127.0.0.1:8000/docs.
 
-## Using the app
+## Database and Deployment
 
-1. Enter the sender, receiver, destination and item.
-2. Create the shipment.
-3. Keep the tracking code that appears.
-4. Use the tracking code to view the shipment.
-5. Advance the status to see the next step.
+SecureShip uses PostgreSQL for persistent shipment storage.
 
-Shipment information is stored in PostgreSQL, so it is not lost when the application restarts.
+The current production setup uses:
 
-## API endpoints
+- **Neon:** Hosted PostgreSQL database.
+- **Render:** Docker-based application hosting.
+- **Alembic:** Database schema migrations.
 
-| Method | Path | Description |
+The application reads its database connection from the `DATABASE_URL` environment variable.
+
+Database migrations are applied when the Docker container starts.
+
+For local development, configure your own PostgreSQL database. For production, configure the Neon connection URL through Render's environment variables.
+
+Keep database credentials out of source code and GitHub.
+
+## API Endpoints
+
+| Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/` | Opens the web page |
-| `GET` | `/health` | Health check |
-| `GET` | `/api/v1/status` | Shows service status and shipment count |
-| `GET` | `/api/v1/shipments` | Lists shipments |
-| `POST` | `/api/v1/shipments` | Creates a shipment |
-| `GET` | `/api/v1/shipments/{code}` | Gets one shipment by tracking code |
-| `POST` | `/api/v1/shipments/{code}/advance` | Moves a shipment to the next status |
-| `GET` | `/docs` | Opens the API documentation |
+| GET | `/` | Application frontend |
+| GET | `/health` | Health check |
+| GET | `/api/v1/status` | Service status and shipment count |
+| GET | `/api/v1/shipments` | List shipments |
+| POST | `/api/v1/shipments` | Create a shipment |
+| GET | `/api/v1/shipments/{code}` | Get shipment details |
+| POST | `/api/v1/shipments/{code}/advance` | Advance shipment status |
+| GET | `/docs` | Interactive API documentation |
 
-## Database migrations
+## Database Migrations
 
-The project uses Alembic to manage database changes.
+Alembic manages database schema changes.
 
-After changing the database models, create a migration:
+Create a migration after changing the models:
 
 ```bash
 alembic revision --autogenerate -m "describe the change"
@@ -194,7 +200,7 @@ alembic revision --autogenerate -m "describe the change"
 
 Review the generated migration before applying it.
 
-Apply migrations with:
+Apply migrations:
 
 ```bash
 alembic upgrade head
@@ -206,94 +212,88 @@ Check the current migration:
 alembic current
 ```
 
-Check whether the models and database schema are in sync:
+Check whether model definitions match the database schema:
 
 ```bash
 alembic check
 ```
 
-## Run the tests
+## Running Tests
 
-The tests use a separate PostgreSQL database. Do not point `TEST_DATABASE_URL` at your development or production database.
+Tests use a separate PostgreSQL database.
 
-Set the test database URL:
+Configure its connection:
 
 ```bash
 export TEST_DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST:PORT/TEST_DATABASE"
 ```
 
-Then run:
+Run the test suite:
 
 ```bash
 python -m pytest -v
 ```
 
-The test setup creates the required tables and clears test data between tests. It also removes the test tables when the test session finishes. Use a separate test database that contains no data you need to keep.
+The test setup creates and cleans up its own tables and test data. Never use a production database for testing.
 
-## Run the security checks locally
+## Running Security Checks Locally
 
-If you have Trivy and Syft installed, you can run:
+With Trivy and Syft installed:
 
 ```bash
 make scan
 make sbom
 ```
 
-You can also run the project checks with:
+Run the available project checks:
 
 ```bash
 make check
 ```
 
-Some checks are skipped when the related tools are not installed.
-
-A vulnerability report needs to be reviewed. A finding does not always mean the application can be exploited, but it should not be ignored. Check the affected package and available fix before making a decision.
+Some checks may be skipped if the required tools are not installed.
 
 ## GitHub Actions
 
-After pushing to `main`, open the **Actions** tab in the GitHub repository to see the pipeline result.
+After pushing changes to `main`, open the Actions tab in the GitHub repository to view the pipeline results.
 
-When the pipeline passes, you should be able to find:
+A successful run provides:
 
-- The test, build and scan results.
-- The Trivy report and SBOM artifacts.
-- The published image in GHCR.
-- The image digest and Cosign verification result.
+- Test results.
+- Docker build and Trivy scan results.
+- SBOM artifacts.
+- Published image in GHCR.
+- Image digest and Cosign verification results.
 
-Pull requests can run the build and scan job, but they cannot publish or sign an image.
+Pull requests can run the build and scan job but cannot publish or sign images.
 
-## Security notes
+## Security Notes
 
-- The publish job runs only after the build and scan job succeeds.
-- Pull requests do not get permission to publish packages or request the signing identity.
-- Cosign uses GitHub OIDC for keyless signing. The workflow does not need a long-lived private signing key.
-- GitHub Actions are pinned to commit SHAs in the workflow. Dependabot is used to suggest updates.
-- The Trivy gate blocks fixable CRITICAL findings. Passing the scan does not mean the image has no vulnerabilities.
-- A valid image signature shows which workflow identity signed the image. It does not prove that the application itself is free from security issues.
+- Only successful builds and scans can proceed to image publishing.
+- Pull requests do not receive publishing permissions.
+- Cosign uses GitHub OIDC for keyless image signing.
+- Workflow actions are pinned to commit SHAs.
+- Dependabot helps track dependency updates.
+- The Trivy gate blocks fixable CRITICAL vulnerabilities.
 
-SecureShip is a learning and demonstration project. Review the API access rules and deployment settings before using it with real shipment or customer data.
+A successful scan does not guarantee that an application has no security issues. Image signatures verify the signing identity, not the overall security of the application.
 
-## Useful scripts
+SecureShip is a learning and demonstration project. Review its access controls and deployment configuration before using it with real customer or shipment data.
 
-The helper scripts are in the `scripts/` directory.
+## Useful Commands
 
-| Script | Purpose |
+| Command | Purpose |
 |---|---|
-| `./scripts/setup.sh` | Sets up the Python environment and installs dependencies |
-| `./scripts/check.sh` | Runs the available project checks |
-| `./scripts/verify-image.sh OWNER/REPO sha256:DIGEST` | Verifies a published image |
-| `./scripts/demo-gate.sh start` | Starts the release-gate demonstration |
-| `./scripts/demo-gate.sh cleanup` | Cleans up the demonstration branch |
-
-You can also use:
-
-```bash
-make setup
-make check
-```
+| `make setup` | Set up the development environment |
+| `make check` | Run project checks |
+| `make scan` | Scan the Docker image |
+| `make sbom` | Generate an SBOM |
+| `./scripts/verify-image.sh OWNER/REPO sha256:DIGEST` | Verify a published image |
+| `./scripts/demo-gate.sh start` | Start the release-gate demo |
+| `./scripts/demo-gate.sh cleanup` | Clean up the demo branch |
 
 ## Links
 
-- GitHub repository: https://github.com/chitra404/secureship
-- Live application: https://secureship-1sce.onrender.com
-
+- **GitHub:** https://github.com/chitra404/secureship
+- **Live Application:** https://secureship-1sce.onrender.com
+- **API Documentation:** https://secureship-1sce.onrender.com/docs
